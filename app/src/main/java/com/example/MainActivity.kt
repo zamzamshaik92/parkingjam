@@ -6,9 +6,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -109,8 +111,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Immediately remove the OS splash view on Frame 1 so no solid-blue splash lingers before our loading screen
-            splashScreen.setOnExitAnimationListener { splashScreenView ->
-                splashScreenView.remove()
+            runCatching {
+                splashScreen.setOnExitAnimationListener { splashScreenView ->
+                    runCatching { splashScreenView.remove() }
+                }
             }
         }
         soundManager = GameSoundManager(applicationContext)
@@ -120,38 +124,46 @@ class MainActivity : ComponentActivity() {
 
         // Request updated UMP consent information on every app launch and display consent form only if required.
         // MobileAds.initialize() runs strictly once and ONLY when consentManager.canRequestAds is true.
-        consentManager.gatherConsent(this) {
+        runCatching {
+            consentManager.gatherConsent(this) {
+                if (consentManager.canRequestAds) {
+                    adManager.initialize()
+                }
+            }
+            // Also initialize immediately if consent was already granted in a previous session (non-blocking offline safe).
             if (consentManager.canRequestAds) {
                 adManager.initialize()
             }
-        }
-        // Also initialize immediately if consent was already granted in a previous session (non-blocking offline safe).
-        if (consentManager.canRequestAds) {
-            adManager.initialize()
+        }.onFailure { err ->
+            Log.w("MainActivity", "UMP/AdMob startup check degraded gracefully: ${err.message}")
         }
 
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb())
-        )
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        runCatching {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
+                navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb())
+            )
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
             }
-        }
 
-        // Hide status & navigation bars cleanly using BEHAVIOR_DEFAULT so Android never displays
-        // the intrusive "Viewing full screen / Swipe down to exit" confirmation popup!
-        applyFullScreenSystemBars()
-        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
-            val barsVisible = insets.isVisible(WindowInsetsCompat.Type.statusBars()) ||
-                insets.isVisible(WindowInsetsCompat.Type.navigationBars())
-            if (barsVisible) {
-                scheduleImmersiveRehide()
+            // Hide status & navigation bars cleanly using BEHAVIOR_DEFAULT so Android never displays
+            // the intrusive "Viewing full screen / Swipe down to exit" confirmation popup!
+            applyFullScreenSystemBars()
+            ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+                val barsVisible = insets.isVisible(WindowInsetsCompat.Type.statusBars()) ||
+                    insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+                if (barsVisible) {
+                    scheduleImmersiveRehide()
+                }
+                ViewCompat.onApplyWindowInsets(view, insets)
             }
-            ViewCompat.onApplyWindowInsets(view, insets)
+        }.onFailure { err ->
+            Log.w("MainActivity", "System bar configuration skipped gracefully: ${err.message}")
         }
 
         setContent {
@@ -190,9 +202,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyFullScreenSystemBars() {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        runCatching {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     private fun scheduleImmersiveRehide() {
@@ -234,7 +248,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class ThreeJsBridge(
+internal class ThreeJsBridge(
     private val soundManager: GameSoundManager,
     private val onReadyCb: () -> Unit,
     private val onErrorCb: (String) -> Unit,
@@ -481,7 +495,11 @@ fun ParkGridRootScreen(
 
     fun evalJs(script: String, onResult: ((String?) -> Unit)? = null) {
         val wv = webViewRef ?: return
-        wv.post { wv.evaluateJavascript(script) { res -> onResult?.invoke(res) } }
+        wv.post {
+            runCatching {
+                wv.evaluateJavascript(script) { res -> onResult?.invoke(res) }
+            }
+        }
     }
 
     fun navigateHomeWithInterstitialIfEligible() {
@@ -700,18 +718,22 @@ fun ParkGridRootScreen(
                     onKeepScreenOnChanged(false)
                     soundManager.onPause()
                     webViewRef?.let { wv ->
-                        wv.evaluateJavascript("window.ParkGridAPI && window.ParkGridAPI.setPaused(true);", null)
-                        wv.onPause()
+                        runCatching {
+                            wv.evaluateJavascript("window.ParkGridAPI && window.ParkGridAPI.setPaused(true);", null)
+                            wv.onPause()
+                        }
                     }
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     onKeepScreenOnChanged(latestKeepScreenOn)
                     webViewRef?.let { wv ->
-                        wv.onResume()
-                        wv.evaluateJavascript(
-                            "window.ParkGridAPI && window.ParkGridAPI.setPaused($latestShouldPauseWebGl);",
-                            null
-                        )
+                        runCatching {
+                            wv.onResume()
+                            wv.evaluateJavascript(
+                                "window.ParkGridAPI && window.ParkGridAPI.setPaused($latestShouldPauseWebGl);",
+                                null
+                            )
+                        }
                     }
                     soundManager.onResume()
                 }
@@ -723,7 +745,13 @@ fun ParkGridRootScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
             onKeepScreenOnChanged(false)
             soundManager.stopEngineImmediate()
-            webViewRef?.destroy()
+            webViewRef?.let { wv ->
+                runCatching {
+                    wv.stopLoading()
+                    wv.removeJavascriptInterface("AndroidBridge")
+                    wv.destroy()
+                }
+            }
             webViewRef = null
         }
     }
@@ -767,120 +795,143 @@ fun ParkGridRootScreen(
                 AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                        isVerticalScrollBarEnabled = false
-                        isHorizontalScrollBarEnabled = false
-                        overScrollMode = View.OVER_SCROLL_NEVER
+                    try {
+                        WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                            isVerticalScrollBarEnabled = false
+                            isHorizontalScrollBarEnabled = false
+                            overScrollMode = View.OVER_SCROLL_NEVER
 
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            cacheMode = WebSettings.LOAD_DEFAULT
-                            mediaPlaybackRequiresUserGesture = false
-                            allowFileAccess = false
-                            allowContentAccess = false
-                            useWideViewPort = true
-                            loadWithOverviewMode = true
-                        }
-                        webChromeClient = WebChromeClient()
-                        webViewClient = ParkGridWebViewClient(
-                            context = ctx.applicationContext,
-                            onRendererCrashed = {
-                                post {
-                                    soundManager.stopEngineImmediate()
-                                    webViewRef = null
-                                    viewModel.onRendererCrashed()
-                                    webViewRecoveryKey += 1
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                cacheMode = WebSettings.LOAD_DEFAULT
+                                mediaPlaybackRequiresUserGesture = false
+                                allowFileAccess = false
+                                allowContentAccess = false
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                            }
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                                    if (consoleMessage != null &&
+                                        consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                                    ) {
+                                        Log.e(
+                                            "ParkGridJS",
+                                            "${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})"
+                                        )
+                                    }
+                                    return super.onConsoleMessage(consoleMessage)
                                 }
                             }
-                        )
-
-                        addJavascriptInterface(
-                            ThreeJsBridge(
-                                soundManager = soundManager,
-                                onReadyCb = { post { viewModel.onEngineReady() } },
-                                onErrorCb = { msg -> post { viewModel.onEngineError(msg) } },
-                                onGameStateCb = { json -> post { viewModel.onGameStateChanged(json) } },
-                                onCollisionCb = { json ->
+                            webViewClient = ParkGridWebViewClient(
+                                context = ctx.applicationContext,
+                                onRendererCrashed = {
                                     post {
-                                        hapticManager.performLightTap(hostView)
-                                        viewModel.onCollisionBlocked(json)
+                                        soundManager.stopEngineImmediate()
+                                        webViewRef = null
+                                        viewModel.onRendererCrashed()
+                                        webViewRecoveryKey += 1
                                     }
                                 },
-                                onOutOfSpaceCb = { levelNum, sessionId, occupiedSlots, unlockedBays, hasValidBoardingMatch, anyVehicleMoving ->
+                                onPageError = { errorMsg ->
                                     post {
-                                        val before = viewModel.uiState.value.showOutOfSpaceDialog
-                                        viewModel.onOutOfSpace(
-                                            levelNumber = levelNum,
-                                            sessionId = sessionId,
-                                            occupiedSlots = occupiedSlots,
-                                            unlockedBays = unlockedBays,
-                                            hasValidBoardingMatch = hasValidBoardingMatch,
-                                            anyVehicleMoving = anyVehicleMoving
-                                        )
-                                        if (!before && viewModel.uiState.value.showOutOfSpaceDialog) {
-                                            hapticManager.performActionClick(hostView)
-                                        }
-                                    }
-                                },
-                                onPreloadProgressCb = { loaded, total ->
-                                    post {
-                                        modelsPreloadFraction = (loaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                                        if (loaded >= total) {
-                                            modelsPreloaded = true
-                                        }
-                                    }
-                                },
-                                onLevelLoadProgressCb = { prog ->
-                                    post { viewModel.onLevelLoadProgress(prog) }
-                                },
-                                onLevelReadyCb = { levelNum, sessionId, vehicleCount, passengerCount ->
-                                    post { viewModel.onLevelReady(levelNum, sessionId, vehicleCount, passengerCount) }
-                                },
-                                onLevelLoadErrorCb = { msg ->
-                                    post { viewModel.onLevelLoadError(msg) }
-                                },
-                                onVehicleDepartedCoinsCb = { coins ->
-                                    post { viewModel.onVehicleDepartedCoins(coins) }
-                                },
-                                onUndoCoinsDeltaCb = { delta ->
-                                    post { viewModel.onUndoCoinsDelta(delta) }
-                                },
-                                onClearModeChangedCb = { active ->
-                                    post { viewModel.onClearModeChanged(active) }
-                                },
-                                onClearVipConsumedCb = {
-                                    post {
-                                        hapticManager.performActionClick(hostView)
-                                        soundManager.playClearVip()
-                                        viewModel.onClearVipConsumed()
-                                    }
-                                },
-                                onVehicleSelectedCb = {
-                                    post {
-                                        hapticManager.performLightTap(hostView)
-                                    }
-                                },
-                                onTriggerHapticCb = { hapticType ->
-                                    post {
-                                        if (hapticType.equals("action", ignoreCase = true)) {
-                                            hapticManager.performActionClick(hostView)
-                                        } else {
-                                            hapticManager.performLightTap(hostView)
-                                        }
+                                        viewModel.onLevelLoadError(errorMsg)
                                     }
                                 }
-                            ),
-                            "AndroidBridge"
-                        )
-                        loadUrl(ParkGridWebViewClient.GAME_ENTRY_URL)
-                        webViewRef = this
+                            )
+
+                            addJavascriptInterface(
+                                ThreeJsBridge(
+                                    soundManager = soundManager,
+                                    onReadyCb = { post { viewModel.onEngineReady() } },
+                                    onErrorCb = { msg -> post { viewModel.onEngineError(msg) } },
+                                    onGameStateCb = { json -> post { viewModel.onGameStateChanged(json) } },
+                                    onCollisionCb = { json ->
+                                        post {
+                                            hapticManager.performLightTap(hostView)
+                                            viewModel.onCollisionBlocked(json)
+                                        }
+                                    },
+                                    onOutOfSpaceCb = { levelNum, sessionId, occupiedSlots, unlockedBays, hasValidBoardingMatch, anyVehicleMoving ->
+                                        post {
+                                            val before = viewModel.uiState.value.showOutOfSpaceDialog
+                                            viewModel.onOutOfSpace(
+                                                levelNumber = levelNum,
+                                                sessionId = sessionId,
+                                                occupiedSlots = occupiedSlots,
+                                                unlockedBays = unlockedBays,
+                                                hasValidBoardingMatch = hasValidBoardingMatch,
+                                                anyVehicleMoving = anyVehicleMoving
+                                            )
+                                            if (!before && viewModel.uiState.value.showOutOfSpaceDialog) {
+                                                hapticManager.performActionClick(hostView)
+                                            }
+                                        }
+                                    },
+                                    onPreloadProgressCb = { loaded, total ->
+                                        post {
+                                            modelsPreloadFraction = (loaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                            if (loaded >= total) {
+                                                modelsPreloaded = true
+                                            }
+                                        }
+                                    },
+                                    onLevelLoadProgressCb = { prog ->
+                                        post { viewModel.onLevelLoadProgress(prog) }
+                                    },
+                                    onLevelReadyCb = { levelNum, sessionId, vehicleCount, passengerCount ->
+                                        post { viewModel.onLevelReady(levelNum, sessionId, vehicleCount, passengerCount) }
+                                    },
+                                    onLevelLoadErrorCb = { msg ->
+                                        post { viewModel.onLevelLoadError(msg) }
+                                    },
+                                    onVehicleDepartedCoinsCb = { coins ->
+                                        post { viewModel.onVehicleDepartedCoins(coins) }
+                                    },
+                                    onUndoCoinsDeltaCb = { delta ->
+                                        post { viewModel.onUndoCoinsDelta(delta) }
+                                    },
+                                    onClearModeChangedCb = { active ->
+                                        post { viewModel.onClearModeChanged(active) }
+                                    },
+                                    onClearVipConsumedCb = {
+                                        post {
+                                            hapticManager.performActionClick(hostView)
+                                            soundManager.playClearVip()
+                                            viewModel.onClearVipConsumed()
+                                        }
+                                    },
+                                    onVehicleSelectedCb = {
+                                        post {
+                                            hapticManager.performLightTap(hostView)
+                                        }
+                                    },
+                                    onTriggerHapticCb = { hapticType ->
+                                        post {
+                                            if (hapticType.equals("action", ignoreCase = true)) {
+                                                hapticManager.performActionClick(hostView)
+                                            } else {
+                                                hapticManager.performLightTap(hostView)
+                                            }
+                                        }
+                                    }
+                                ),
+                                "AndroidBridge"
+                            )
+                            loadUrl(ParkGridWebViewClient.GAME_ENTRY_URL)
+                            webViewRef = this
+                        }
+                    } catch (t: Throwable) {
+                        Log.e("MainActivity", "WebView initialization failed gracefully", t)
+                        viewModel.onLevelLoadError("Android WebView is temporarily unavailable. Please tap Retry.")
+                        View(ctx)
                     }
                 }
             )

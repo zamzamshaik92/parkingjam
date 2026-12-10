@@ -21,8 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class GoogleMobileAdsConsentManager private constructor(appContext: Context) {
 
-    private val consentInformation: ConsentInformation =
+    private val consentInformation: ConsentInformation? = try {
         UserMessagingPlatform.getConsentInformation(appContext)
+    } catch (t: Throwable) {
+        Log.w(TAG, "Unable to obtain UMP ConsentInformation gracefully: ${t.message}")
+        null
+    }
 
     private val _isPrivacyOptionsRequired = MutableStateFlow(computePrivacyOptionsRequired())
     val isPrivacyOptionsRequired: StateFlow<Boolean> = _isPrivacyOptionsRequired.asStateFlow()
@@ -33,6 +37,7 @@ class GoogleMobileAdsConsentManager private constructor(appContext: Context) {
      */
     val canRequestAds: Boolean
         get() = try {
+            val consentInformation = consentInformation ?: return false
             consentInformation.canRequestAds()
         } catch (t: Throwable) {
             Log.w(TAG, "Unable to read UMP canRequestAds(): ${t.message}")
@@ -41,6 +46,7 @@ class GoogleMobileAdsConsentManager private constructor(appContext: Context) {
 
     private fun computePrivacyOptionsRequired(): Boolean {
         return try {
+            val consentInformation = consentInformation ?: return false
             consentInformation.privacyOptionsRequirementStatus ==
                 ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
         } catch (t: Throwable) {
@@ -62,7 +68,8 @@ class GoogleMobileAdsConsentManager private constructor(appContext: Context) {
         onConsentGatheringComplete: (FormError?) -> Unit
     ) {
         refreshPrivacyOptionsStatus()
-        if (activity.isFinishing || activity.isDestroyed) {
+        val info = consentInformation
+        if (info == null || activity.isFinishing || activity.isDestroyed) {
             onConsentGatheringComplete(null)
             return
         }
@@ -70,7 +77,7 @@ class GoogleMobileAdsConsentManager private constructor(appContext: Context) {
         val params = ConsentRequestParameters.Builder().build()
 
         try {
-            consentInformation.requestConsentInfoUpdate(
+            info.requestConsentInfoUpdate(
                 activity,
                 params,
                 {

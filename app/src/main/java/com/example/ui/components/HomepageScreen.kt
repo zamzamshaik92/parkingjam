@@ -248,7 +248,14 @@ private data class HeaderCutoutAssets(
  * colors so the sky extends seamlessly behind the Android status bar and camera cutout.
  */
 private fun extractHeaderCutoutAssets(source: ImageBitmap): HeaderCutoutAssets {
-    val androidBmp = source.asAndroidBitmap()
+    val rawBmp = source.asAndroidBitmap()
+    val needsSoftwareCopy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        rawBmp.config == Bitmap.Config.HARDWARE
+    val androidBmp = if (needsSoftwareCopy) {
+        rawBmp.copy(Bitmap.Config.ARGB_8888, false) ?: rawBmp
+    } else {
+        rawBmp
+    }
     val w = androidBmp.width
     val fullH = androidBmp.height
     val stripH = (fullH * HomepageReferenceLayout.HEADER_STRIP_BOTTOM_NORM)
@@ -257,6 +264,9 @@ private fun extractHeaderCutoutAssets(source: ImageBitmap): HeaderCutoutAssets {
 
     val pixels = IntArray(w * stripH)
     androidBmp.getPixels(pixels, 0, w, 0, 0, w, stripH)
+    if (needsSoftwareCopy && androidBmp !== rawBmp) {
+        androidBmp.recycle()
+    }
 
     // Sample exact airport sky colors at top edge and bottom seam (between Level badge & Settings)
     val sampleX = (w * 0.74f).roundToInt().coerceIn(0, w - 1)

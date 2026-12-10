@@ -4,7 +4,7 @@ export const CELL_SIZE = 1.0;
 export const BUMPER_CLEARANCE = 0.09;
 export const MAX_LANE_WIDTH = CELL_SIZE * 0.88;
 
-export const MAIN_ASSET_WEBSITE = 'https://vehicle-game-assets.netlify.app/';
+export const MAIN_ASSET_WEBSITE = 'local://assets/game/';
 
 // Strict 7-colour rich glossy automotive palette matching reference visual design
 export const COLOR_PALETTE = {
@@ -60,6 +60,7 @@ export const COLOR_PALETTE = {
 };
 
 // 7 distinct sculpted 3D toy vehicle classes (lengths 2 or 3, capacities 2/4/6/8) + scenery metadata
+// Built 100% locally offline via Three.js procedural geometry with zero external network dependencies
 export const ASSET_CATALOG = [
   {
     id: 'hotrod',
@@ -71,7 +72,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 1,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/hotrod.glb'
+    url: 'local://models/hotrod.glb'
   },
   {
     id: 'sedan',
@@ -83,7 +84,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 1,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/sedan.glb'
+    url: 'local://models/sedan.glb'
   },
   {
     id: 'military_vehicle',
@@ -95,7 +96,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 1,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/military_vehicle.glb'
+    url: 'local://models/military_vehicle.glb'
   },
   {
     id: 'van',
@@ -107,7 +108,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 2,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/volkswagen_bus.glb'
+    url: 'local://models/volkswagen_bus.glb'
   },
   {
     id: 'delivery_van',
@@ -119,7 +120,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 2,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/ice_cream_truck.glb'
+    url: 'local://models/ice_cream_truck.glb'
   },
   {
     id: 'ice_cream_truck',
@@ -131,7 +132,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 2,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/ice_cream_truck.glb'
+    url: 'local://models/ice_cream_truck.glb'
   },
   {
     id: 'volkswagen_bus',
@@ -143,7 +144,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 2,
     isVehicle: true,
-    url: 'https://vehicle-game-assets.netlify.app/models/volkswagen_bus.glb'
+    url: 'local://models/volkswagen_bus.glb'
   },
   {
     id: 'maple_trees',
@@ -155,7 +156,7 @@ export const ASSET_CATALOG = [
     frontAxis: '+Z',
     priority: 4,
     isVehicle: false,
-    url: 'https://vehicle-game-assets.netlify.app/models/maple_trees.glb'
+    url: 'local://models/maple_trees.glb'
   }
 ];
 

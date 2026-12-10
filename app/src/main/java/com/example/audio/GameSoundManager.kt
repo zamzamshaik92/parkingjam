@@ -149,35 +149,39 @@ class GameSoundManager(context: Context) {
         val appCtx = context.applicationContext
         // Load all SFX asynchronously so cold start never blocks the main UI thread
         loadExecutor.execute {
-            if (released) return@execute
-            // Load UI clicks first so Homepage taps respond instantaneously
-            btnClickId = soundPool.load(appCtx, R.raw.sfx_btn_click, 1)
-            btnUnlockId = soundPool.load(appCtx, R.raw.sfx_btn_unlock, 1)
-            btnUndoId = soundPool.load(appCtx, R.raw.sfx_btn_undo, 1)
-            btnClearId = soundPool.load(appCtx, R.raw.sfx_btn_clear, 1)
-            btnSortId = soundPool.load(appCtx, R.raw.sfx_btn_sort, 1)
+            try {
+                if (released) return@execute
+                // Load UI clicks first so Homepage taps respond instantaneously
+                btnClickId = soundPool.load(appCtx, R.raw.sfx_btn_click, 1)
+                btnUnlockId = soundPool.load(appCtx, R.raw.sfx_btn_unlock, 1)
+                btnUndoId = soundPool.load(appCtx, R.raw.sfx_btn_undo, 1)
+                btnClearId = soundPool.load(appCtx, R.raw.sfx_btn_clear, 1)
+                btnSortId = soundPool.load(appCtx, R.raw.sfx_btn_sort, 1)
 
-            if (released) return@execute
-            engineSedanId = soundPool.load(appCtx, R.raw.sfx_engine_sedan, 1)
-            engineBusId = soundPool.load(appCtx, R.raw.sfx_engine_bus, 1)
-            engineVanId = soundPool.load(appCtx, R.raw.sfx_engine_van, 1)
-            engineSuvId = soundPool.load(appCtx, R.raw.sfx_engine_suv, 1)
-            engineHotrodId = soundPool.load(appCtx, R.raw.sfx_engine_hotrod, 1)
-            engineSportId = soundPool.load(appCtx, R.raw.sfx_engine_sport, 1)
-            engineLuxuryId = soundPool.load(appCtx, R.raw.sfx_engine_luxury, 1)
+                if (released) return@execute
+                engineSedanId = soundPool.load(appCtx, R.raw.sfx_engine_sedan, 1)
+                engineBusId = soundPool.load(appCtx, R.raw.sfx_engine_bus, 1)
+                engineVanId = soundPool.load(appCtx, R.raw.sfx_engine_van, 1)
+                engineSuvId = soundPool.load(appCtx, R.raw.sfx_engine_suv, 1)
+                engineHotrodId = soundPool.load(appCtx, R.raw.sfx_engine_hotrod, 1)
+                engineSportId = soundPool.load(appCtx, R.raw.sfx_engine_sport, 1)
+                engineLuxuryId = soundPool.load(appCtx, R.raw.sfx_engine_luxury, 1)
 
-            if (released) return@execute
-            stopBrakeId = soundPool.load(appCtx, R.raw.sfx_stop_brake, 1)
-            stopAirBrakeId = soundPool.load(appCtx, R.raw.sfx_stop_airbrake, 1)
+                if (released) return@execute
+                stopBrakeId = soundPool.load(appCtx, R.raw.sfx_stop_brake, 1)
+                stopAirBrakeId = soundPool.load(appCtx, R.raw.sfx_stop_airbrake, 1)
 
-            hornCarId = soundPool.load(appCtx, R.raw.sfx_horn_car, 1)
-            hornSportId = soundPool.load(appCtx, R.raw.sfx_horn_sport, 1)
-            hornHeavyId = soundPool.load(appCtx, R.raw.sfx_horn_heavy, 1)
-            bumpHitId = soundPool.load(appCtx, R.raw.sfx_bump_hit, 1)
+                hornCarId = soundPool.load(appCtx, R.raw.sfx_horn_car, 1)
+                hornSportId = soundPool.load(appCtx, R.raw.sfx_horn_sport, 1)
+                hornHeavyId = soundPool.load(appCtx, R.raw.sfx_horn_heavy, 1)
+                bumpHitId = soundPool.load(appCtx, R.raw.sfx_bump_hit, 1)
 
-            exitSuccessId = soundPool.load(appCtx, R.raw.sfx_exit_success, 1)
-            passengerPopId = soundPool.load(appCtx, R.raw.sfx_passenger_pop, 1)
-            levelCompleteId = soundPool.load(appCtx, R.raw.sfx_level_complete, 1)
+                exitSuccessId = soundPool.load(appCtx, R.raw.sfx_exit_success, 1)
+                passengerPopId = soundPool.load(appCtx, R.raw.sfx_passenger_pop, 1)
+                levelCompleteId = soundPool.load(appCtx, R.raw.sfx_level_complete, 1)
+            } catch (_: Throwable) {
+                // Gracefully degrade audio if SoundPool resource loading fails on an unusual device
+            }
         }
     }
 

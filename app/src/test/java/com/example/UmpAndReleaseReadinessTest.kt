@@ -47,6 +47,10 @@ class UmpAndReleaseReadinessTest {
         assertTrue("Must keep ThreeJsBridge class", proguard.contains("com.example.ThreeJsBridge"))
         assertTrue("Must keep Google Mobile Ads classes", proguard.contains("com.google.android.gms.ads.**"))
         assertTrue("Must keep Google UMP classes", proguard.contains("com.google.android.ump.**"))
+        assertTrue("Must keep Google UMP internal consent_sdk classes", proguard.contains("com.google.android.gms.internal.consent_sdk.**"))
+        assertTrue("Must keep RoomDatabase constructors under R8 Full Mode", proguard.contains("-keep class * extends androidx.room.RoomDatabase"))
+        assertTrue("Must keep WorkDatabase_Impl for WorkManagerInitializer", proguard.contains("androidx.work.impl.WorkDatabase_Impl"))
+        assertTrue("Must keep App Startup Initializer implementations", proguard.contains("implements androidx.startup.Initializer"))
     }
 
     @Test
@@ -67,7 +71,7 @@ class UmpAndReleaseReadinessTest {
 
         val fgXml = resolveAppFile("src/main/res/drawable/ic_launcher_foreground.xml").readText()
         assertTrue("Adaptive foreground must reference new ic_app_launcher_art", fgXml.contains("@drawable/ic_app_launcher_art"))
-        assertTrue("New master icon artwork must exist", resolveAppFile("src/main/res/drawable/ic_app_launcher_art.png").isFile)
+        assertTrue("New master icon artwork must exist in drawable-nodpi", resolveAppFile("src/main/res/drawable-nodpi/ic_app_launcher_art.png").isFile)
         for (density in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) {
             assertTrue("Missing mipmap-$density/ic_launcher.png", resolveAppFile("src/main/res/mipmap-$density/ic_launcher.png").isFile)
             assertTrue("Missing mipmap-$density/ic_launcher_round.png", resolveAppFile("src/main/res/mipmap-$density/ic_launcher_round.png").isFile)

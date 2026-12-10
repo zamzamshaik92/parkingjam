@@ -88,6 +88,29 @@
     <h2 style="font-size:20px;font-weight:700;">3D Renderer Notice</h2>
     <p id="webgl-error-msg" style="font-size:14px;opacity:0.85;max-width:340px;"></p>
   </div>
+  <script>
+    (function () {
+      function reportFatal(message) {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.onLevelLoadError === 'function') {
+            window.AndroidBridge.onLevelLoadError(JSON.stringify({ message: String(message || '3D engine error') }));
+          }
+        } catch (_e) {}
+      }
+      window.addEventListener('error', function (evt) {
+        var msg = (evt && evt.message) ? evt.message : 'Unexpected 3D engine script error.';
+        if (!window.ParkGridAPI) {
+          reportFatal(msg);
+        }
+      });
+      window.addEventListener('unhandledrejection', function (evt) {
+        var reason = evt && evt.reason ? (evt.reason.message || String(evt.reason)) : 'Unexpected 3D engine promise rejection.';
+        if (!window.ParkGridAPI) {
+          reportFatal(reason);
+        }
+      });
+    })();
+  </script>
   <script type="module" src="./engine.js"></script>
 </body>
 </html>

@@ -48,7 +48,7 @@ data class SelectedVehicleInfo(
 )
 
 object VehicleCatalog {
-    const val MAIN_ASSET_WEBSITE = "https://vehicle-game-assets.netlify.app/"
+    const val MAIN_ASSET_WEBSITE = "local://assets/game/"
 
     /**
      * Strict 7-colour solid palette shared across vehicles and passengers.
@@ -64,8 +64,8 @@ object VehicleCatalog {
     )
 
     /**
-     * 7 vehicle types mapped across 5 distinct GLB silhouettes (lengths 2 or 3, capacities 2/4/6/8),
-     * plus maple_trees scenery.
+     * 7 vehicle types mapped across 5 distinct offline 3D vehicle archetypes (lengths 2 or 3, capacities 2/4/6/8),
+     * plus maple_trees scenery. All geometry is built locally offline with zero network dependency.
      */
     val allAssets: List<AssetSpec> = listOf(
         AssetSpec(
@@ -75,7 +75,7 @@ object VehicleCatalog {
             gridCells = 2,
             capacity = 2,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/hotrod.glb"
+            url = "local://models/hotrod.glb"
         ),
         AssetSpec(
             id = "sedan",
@@ -84,7 +84,7 @@ object VehicleCatalog {
             gridCells = 2,
             capacity = 4,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/sedan.glb"
+            url = "local://models/sedan.glb"
         ),
         AssetSpec(
             id = "military_vehicle",
@@ -93,7 +93,7 @@ object VehicleCatalog {
             gridCells = 2,
             capacity = 6,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/military_vehicle.glb"
+            url = "local://models/military_vehicle.glb"
         ),
         AssetSpec(
             id = "van",
@@ -102,7 +102,7 @@ object VehicleCatalog {
             gridCells = 2,
             capacity = 6,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/volkswagen_bus.glb"
+            url = "local://models/volkswagen_bus.glb"
         ),
         AssetSpec(
             id = "delivery_van",
@@ -111,7 +111,7 @@ object VehicleCatalog {
             gridCells = 2,
             capacity = 6,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/ice_cream_truck.glb"
+            url = "local://models/ice_cream_truck.glb"
         ),
         AssetSpec(
             id = "ice_cream_truck",
@@ -120,7 +120,7 @@ object VehicleCatalog {
             gridCells = 3,
             capacity = 8,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/ice_cream_truck.glb"
+            url = "local://models/ice_cream_truck.glb"
         ),
         AssetSpec(
             id = "volkswagen_bus",
@@ -129,7 +129,7 @@ object VehicleCatalog {
             gridCells = 3,
             capacity = 8,
             isVehicle = true,
-            url = "https://vehicle-game-assets.netlify.app/models/volkswagen_bus.glb"
+            url = "local://models/volkswagen_bus.glb"
         ),
         AssetSpec(
             id = "maple_trees",
@@ -138,7 +138,7 @@ object VehicleCatalog {
             gridCells = 0,
             capacity = 0,
             isVehicle = false,
-            url = "https://vehicle-game-assets.netlify.app/models/maple_trees.glb"
+            url = "local://models/maple_trees.glb"
         )
     )
 

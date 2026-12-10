@@ -33,6 +33,16 @@ class ExampleUnitTest {
         return listOf(File(relPath), File("app/$relPath")).first { it.exists() }
     }
 
+    private fun resolveDrawableFile(fileName: String): File {
+        val candidates = listOf(
+            File("src/main/res/drawable-nodpi/$fileName"),
+            File("app/src/main/res/drawable-nodpi/$fileName"),
+            File("src/main/res/drawable/$fileName"),
+            File("app/src/main/res/drawable/$fileName")
+        )
+        return candidates.first { it.exists() }
+    }
+
     @Test
     fun sevenVehicleTypesAcrossFiveGlbSilhouettesAndExactPaletteVerified() {
         assertEquals(8, VehicleCatalog.allAssets.size)
@@ -43,7 +53,7 @@ class ExampleUnitTest {
         assertEquals(5, uniqueVehicleUrls.size)
         assertTrue(
             VehicleCatalog.allAssets.all {
-                it.url.startsWith("https://vehicle-game-assets.netlify.app/models/") && it.url.endsWith(".glb")
+                it.url.startsWith("local://models/") && it.url.endsWith(".glb")
             }
         )
 
@@ -300,7 +310,7 @@ class ExampleUnitTest {
                 homeKt.contains("homepage_daily_bonus_button")
         )
         assertTrue("Homepage must guard against accidental double taps", homeKt.contains("TAP_DEBOUNCE_MS") && homeKt.contains("runDebounced"))
-        assertTrue("Reference homepage drawable must exist on disk", resolveProjectFile("src/main/res/drawable/bg_homepage_reference.png").length() > 100_000L)
+        assertTrue("Reference homepage drawable must exist on disk", resolveDrawableFile("bg_homepage_reference.png").length() > 100_000L)
 
         val dailyBonusKt = resolveProjectFile("src/main/java/com/example/ui/components/DailyBonusDialog.kt").readText()
         assertTrue(
@@ -701,7 +711,7 @@ class ExampleUnitTest {
             "ic_lvl_trophy.png"
         )
         for (name in requiredDrawables) {
-            val f = resolveProjectFile("src/main/res/drawable/$name")
+            val f = resolveDrawableFile(name)
             assertTrue("Missing reference drawable $name", f.exists() && f.length() > 500L)
         }
 
@@ -754,7 +764,7 @@ class ExampleUnitTest {
             "popup_daily_bonus_card.png"
         )
         for (asset in staticAssets) {
-            val f = resolveProjectFile("src/main/res/drawable/$asset")
+            val f = resolveDrawableFile(asset)
             assertTrue("Missing static UI asset $asset", f.exists() && f.length() > 80_000L)
         }
         val dailyBonusKt = resolveProjectFile("src/main/java/com/example/ui/components/DailyBonusDialog.kt").readText()

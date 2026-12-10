@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -18,7 +19,8 @@ import java.io.IOException
  */
 class ParkGridWebViewClient(
     private val context: Context,
-    private val onRendererCrashed: () -> Unit = {}
+    private val onRendererCrashed: () -> Unit = {},
+    private val onPageError: (String) -> Unit = {}
 ) : WebViewClient() {
 
     companion object {
@@ -39,6 +41,32 @@ class ParkGridWebViewClient(
         )
         onRendererCrashed()
         return true
+    }
+
+    override fun onReceivedError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        error: WebResourceError?
+    ) {
+        val url = request?.url?.toString().orEmpty()
+        val desc = error?.description?.toString() ?: "Unknown WebView load error"
+        Log.e(TAG, "WebView resource error on $url: $desc")
+        if (request?.isForMainFrame == true) {
+            onPageError("Unable to load game engine ($desc). Please tap Retry.")
+        }
+    }
+
+    override fun onReceivedHttpError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        errorResponse: WebResourceResponse?
+    ) {
+        val url = request?.url?.toString().orEmpty()
+        val code = errorResponse?.statusCode ?: 0
+        Log.w(TAG, "WebView HTTP $code on $url")
+        if (request?.isForMainFrame == true) {
+            onPageError("Unable to load game assets (HTTP $code). Please tap Retry.")
+        }
     }
 
     override fun shouldInterceptRequest(
@@ -81,51 +109,60 @@ class ParkGridWebViewClient(
             )
         }
 
-        if (assetPath == "game/bg_airport.jpg") {
-            return try {
-                val stream = context.resources.openRawResource(
-                    com.example.R.drawable.img_airport_parking_bg_1796482839889
-                )
-                WebResourceResponse(
-                    "image/jpeg",
-                    null,
-                    200,
-                    "OK",
-                    mapOf(
-                        "Access-Control-Allow-Origin" to "*",
-                        "Cache-Control" to "public, max-age=31536000"
-                    ),
-                    stream
-                )
-            } catch (e: Exception) {
-                WebResourceResponse(
-                    "text/plain",
-                    "UTF-8",
-                    404,
-                    "Not Found",
-                    mapOf("Access-Control-Allow-Origin" to "*"),
-                    ByteArrayInputStream("Background image missing: ${e.message}".toByteArray())
-                )
-            }
-        }
-
-        return try {
+        try {
             val stream = context.assets.open(assetPath)
             val (mime, encoding) = mimeForPath(assetPath)
-            WebResourceResponse(
+            val cacheHeader = if (assetPath.endsWith(".jpg", ignoreCase = true) ||
+                assetPath.endsWith(".jpeg", ignoreCase = true) ||
+                assetPath.endsWith(".png", ignoreCase = true)
+            ) {
+                "public, max-age=31536000"
+            } else {
+                "no-cache"
+            }
+            return WebResourceResponse(
                 mime,
                 encoding,
                 200,
                 "OK",
                 mapOf(
                     "Access-Control-Allow-Origin" to "*",
-                    "Cache-Control" to "no-cache"
+                    "Cache-Control" to cacheHeader
                 ),
                 stream
             )
         } catch (e: IOException) {
+            // Fallback to drawable resource if bg_airport.jpg is ever missing from assets/
+            if (assetPath == "game/bg_airport.jpg") {
+                return try {
+                    val stream = context.resources.openRawResource(
+                        com.example.R.drawable.img_airport_parking_bg_1796482839889
+                    )
+                    WebResourceResponse(
+                        "image/jpeg",
+                        null,
+                        200,
+                        "OK",
+                        mapOf(
+                            "Access-Control-Allow-Origin" to "*",
+                            "Cache-Control" to "public, max-age=31536000"
+                        ),
+                        stream
+                    )
+                } catch (resErr: Exception) {
+                    Log.w(TAG, "Background image fallback failed", resErr)
+                    WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        404,
+                        "Not Found",
+                        mapOf("Access-Control-Allow-Origin" to "*"),
+                        ByteArrayInputStream("Background image missing: ${resErr.message}".toByteArray())
+                    )
+                }
+            }
             Log.w(TAG, "Local asset not found: $assetPath", e)
-            WebResourceResponse(
+            return WebResourceResponse(
                 "text/plain",
                 "UTF-8",
                 404,

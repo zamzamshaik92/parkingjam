@@ -92,4 +92,31 @@ class OfflineThreeJsBundleTest {
         assertTrue("Must preserve onRenderProcessGone crash recovery", clientKt.contains("onRenderProcessGone"))
         assertTrue("Must block path traversal in serveLocalAsset", clientKt.contains("assetPath.contains(\"..\")"))
     }
+
+    @Test
+    fun allGameAssetsAreBundledOfflineAndStartupBitmapsLiveInNoDpi() {
+        val bgAirport = resolveProjectFile("src/main/assets/game/bg_airport.jpg")
+        assertTrue("assets/game/bg_airport.jpg must be packaged directly in APK assets", bgAirport.isFile && bgAirport.length() > 50_000L)
+        val header = bgAirport.readBytes().take(3)
+        assertEquals(0xFF.toByte(), header[0])
+        assertEquals(0xD8.toByte(), header[1])
+        assertEquals(0xFF.toByte(), header[2])
+
+        val catalogJs = resolveProjectFile("src/main/assets/game/assets_catalog.js").readText()
+        val engineJs = resolveProjectFile("src/main/assets/game/engine.js").readText()
+        val vehicleCatalogKt = resolveProjectFile("src/main/java/com/example/model/VehicleCatalog.kt").readText()
+        assertFalse("assets_catalog.js must not reference external netlify host", catalogJs.contains("vehicle-game-assets.netlify.app"))
+        assertFalse("engine.js must not reference external netlify host", engineJs.contains("vehicle-game-assets.netlify.app"))
+        assertFalse("VehicleCatalog.kt must not reference external netlify host", vehicleCatalogKt.contains("vehicle-game-assets.netlify.app"))
+
+        for (largeBitmap in listOf("bg_loading_screen.png", "bg_homepage_reference.png", "bg_shop_static.png")) {
+            val nodpiFile = resolveProjectFile("src/main/res/drawable-nodpi/$largeBitmap")
+            assertTrue("$largeBitmap must be in drawable-nodpi to avoid high-DPI OOM/too-large-bitmap crashes", nodpiFile.isFile)
+            val mdpiCandidates = listOf(
+                File("src/main/res/drawable/$largeBitmap"),
+                File("app/src/main/res/drawable/$largeBitmap")
+            )
+            assertTrue("$largeBitmap must not remain in mdpi drawable/", mdpiCandidates.none { it.exists() })
+        }
+    }
 }
