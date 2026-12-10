@@ -1,0 +1,6 @@
+{
+  "name": "Parking Jam: Traffic Escape",
+  "description": "3D parking puzzle game powered by Three.js GLTFLoader with proportionally scaled real GLB vehicle models, bounding-box collision, and directional grid mechanics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
